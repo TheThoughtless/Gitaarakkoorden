@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Gitaar akkoorden">
     <meta name="mobile-web-app-capable" content="yes">
-    <link id="pwaManifestLink" rel="manifest" href='data:application/manifest+json,{"name":"Gitaar%20Akkoorden%20Calculator","short_name":"CANON.guitar","display":"standalone","background_color":"%23030712","theme_color":"%23030712","start_url":"./","icons":[{"src":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23030712%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22196%22%20fill%3D%22none%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%2228%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22126%22%20fill%3D%22none%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%2220%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2246%22%20fill%3D%22%2334d399%22/%3E%3C/svg%3E","sizes":"512x512","type":"image/svg+xml","purpose":"any%20maskable"}]}'>
+    <link id="pwaManifestLink" rel="manifest" href='data:application/manifest+json,{"name":"Gitaar%20Akkoorden%20Calculator","short_name":"Gitaarakkoorden","display":"standalone","background_color":"%23030712","theme_color":"%23030712","start_url":"./","icons":[{"src":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23030712%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22196%22%20fill%3D%22none%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%2228%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22126%22%20fill%3D%22none%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%2220%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2246%22%20fill%3D%22%2334d399%22/%3E%3C/svg%3E","sizes":"512x512","type":"image/svg+xml","purpose":"any%20maskable"}]}'>
     <link id="appleTouchIconLink" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23030712%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22196%22%20fill%3D%22none%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%2228%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22126%22%20fill%3D%22none%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%2220%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2246%22%20fill%3D%22%2334d399%22/%3E%3C/svg%3E">
     <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23030712%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22196%22%20fill%3D%22none%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%2228%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22126%22%20fill%3D%22none%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%2220%22/%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2246%22%20fill%3D%22%2334d399%22/%3E%3C/svg%3E">
     <title>Gitaar Akkoorden Calculator</title>
@@ -471,8 +471,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>CANON.guitar Akkoorden Calculator</h1>
-            <p>Klik op de buitenste ring (Majeur) of binnenste ring (Mineur) van de Kwintencirkel.</p>
+            <h1>Gitaar akkoorden Calculator</h1>
             <div class="pwa-bar">
                 <span id="connectionStatus" class="offline-badge">● PWA Gereed</span>
                 <button id="installAppBtn" class="install-btn" type="button" title="Installeer deze app op je apparaat">
@@ -498,7 +497,6 @@
         <section class="controls-panel" aria-label="Akkoord en Kwintencirkel instellingen">
             <div class="circle-section">
                 <div id="circleOfFifthsContainer" class="circle-wrapper"></div>
-                <div class="circle-hint">Buitenring = Majeur &bull; Binnenring = Mineur</div>
             </div>
 
             <div class="right-controls">
@@ -568,7 +566,7 @@
                 dim: { 0: [-1, 3, 4, 5, 4, -1] },
                 dim7: { 0: [-1, 3, 4, 2, 4, -1], 4: [-1, -1, 1, 2, 2, 2] },
                 aug: { 0: [-1, 3, 2, 1, 1, 0] },
-                m7b5: { 0: [-1, 3, 4, 3, 4, -1], 11: [-1, 2, 3, 2, 3, -1] },
+                m7b5: { 0: [-1, 3, 4, 3, 4, -1], 4: [-1, -1, 2, 3, 3, 3], 11: [-1, 2, 3, 2, 3, -1] },
                 '7sus4': { 0: [-1, 3, 3, 3, 1, 1], 2: [-1, -1, 0, 2, 1, 3] }
             }
         };
@@ -994,7 +992,7 @@
                     <circle cx="256" cy="256" r="196" fill="none" stroke="#6366f1" stroke-width="28"/>
                     <circle cx="256" cy="256" r="126" fill="none" stroke="#34d399" stroke-width="20"/>
                     <circle cx="256" cy="256" r="46" fill="#34d399"/>
-                    <text x="256" y="456" fill="#f8fafc" font-family="sans-serif" font-size="44" font-weight="800" text-anchor="middle">CANON</text>
+                    <text x="256" y="456" fill="#f8fafc" font-family="sans-serif" font-size="44" font-weight="800" text-anchor="middle">Gitaarakkoorden</text>
                 </svg>
             `.trim();
             const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
@@ -1006,8 +1004,8 @@
 
             const startUrl = window.location.href.split("#")[0];
             const manifest = {
-                name: "CANON.guitar Akkoorden Calculator",
-                short_name: "CANON.guitar",
+                name: "Gitaar Akkoorden Calculator",
+                short_name: "Gitaarakkoorden",
                 description: "Interactieve gitaar akkoorden calculator met Kwintencirkel en CAGED greepdiagrammen.",
                 start_url: startUrl,
                 scope: "./",
