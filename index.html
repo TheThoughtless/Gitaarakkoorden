@@ -93,7 +93,9 @@
             transform: translateY(-1px);
         }
 
-        @media all and (display-mode: standalone) {
+        @media all and (display-mode: standalone),
+               all and (display-mode: minimal-ui),
+               all and (display-mode: fullscreen) {
             .install-btn {
                 display: none !important;
             }
@@ -1038,33 +1040,48 @@
 
             // Installatie-prompt afhandelen (Android / Chrome / Edge) + fallback uitleg
             let deferredPrompt = null;
+            const STORAGE_INSTALLED_KEY = "gitaarakkoorden_pwa_installed";
             const installBtn = document.getElementById("installAppBtn");
             const installModal = document.getElementById("pwaInstallModal");
             const closeModalBtn = document.getElementById("closePwaModalBtn");
 
-            const isStandalone = () =>
-                window.matchMedia("(display-mode: standalone)").matches ||
-                window.navigator.standalone === true;
+            const isInstalledOrStandalone = () => {
+                try {
+                    if (localStorage.getItem(STORAGE_INSTALLED_KEY) === "true") return true;
+                } catch (e) {}
+                return (
+                    window.matchMedia("(display-mode: standalone)").matches ||
+                    window.matchMedia("(display-mode: minimal-ui)").matches ||
+                    window.matchMedia("(display-mode: fullscreen)").matches ||
+                    window.navigator.standalone === true ||
+                    document.referrer.startsWith("android-app://")
+                );
+            };
 
             const updateInstallButtonVisibility = () => {
                 if (!installBtn) return;
-                installBtn.style.display = isStandalone() ? "none" : "inline-flex";
+                installBtn.style.display = isInstalledOrStandalone() ? "none" : "inline-flex";
             };
 
             updateInstallButtonVisibility();
             if (window.matchMedia) {
-                const standaloneQuery = window.matchMedia("(display-mode: standalone)");
-                if (standaloneQuery.addEventListener) {
-                    standaloneQuery.addEventListener("change", updateInstallButtonVisibility);
-                } else if (standaloneQuery.addListener) {
-                    standaloneQuery.addListener(updateInstallButtonVisibility);
-                }
+                ["standalone", "minimal-ui", "fullscreen"].forEach((mode) => {
+                    const query = window.matchMedia(`(display-mode: ${mode})`);
+                    if (query.addEventListener) {
+                        query.addEventListener("change", updateInstallButtonVisibility);
+                    } else if (query.addListener) {
+                        query.addListener(updateInstallButtonVisibility);
+                    }
+                });
             }
 
             window.addEventListener("beforeinstallprompt", (event) => {
                 event.preventDefault();
                 deferredPrompt = event;
-                if (installBtn && !isStandalone()) {
+                try {
+                    localStorage.removeItem(STORAGE_INSTALLED_KEY);
+                } catch (e) {}
+                if (installBtn && !isInstalledOrStandalone()) {
                     installBtn.style.display = "inline-flex";
                     installBtn.textContent = "⬇ Installeer App Nu";
                 }
@@ -1074,7 +1091,13 @@
                 installBtn.addEventListener("click", async () => {
                     if (deferredPrompt) {
                         deferredPrompt.prompt();
-                        await deferredPrompt.userChoice;
+                        const choiceResult = await deferredPrompt.userChoice;
+                        if (choiceResult && choiceResult.outcome === "accepted") {
+                            try {
+                                localStorage.setItem(STORAGE_INSTALLED_KEY, "true");
+                            } catch (e) {}
+                            installBtn.style.display = "none";
+                        }
                         deferredPrompt = null;
                     } else if (installModal) {
                         installModal.classList.add("open");
@@ -1091,6 +1114,9 @@
 
             window.addEventListener("appinstalled", () => {
                 deferredPrompt = null;
+                try {
+                    localStorage.setItem(STORAGE_INSTALLED_KEY, "true");
+                } catch (e) {}
                 if (installBtn) installBtn.style.display = "none";
             });
 
