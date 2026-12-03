@@ -93,6 +93,12 @@
             transform: translateY(-1px);
         }
 
+        @media all and (display-mode: standalone) {
+            .install-btn {
+                display: none !important;
+            }
+        }
+
         .pwa-modal-backdrop {
             position: fixed;
             inset: 0;
@@ -368,7 +374,7 @@
 
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
             gap: 1.5rem;
         }
 
@@ -586,10 +592,10 @@
             m9: { minor: true, sfx: '9', intervals: [[0, '1'], [3, 'b3'], [7, '5'], [10, 'b7'], [2, '9']] },
             maj9: { minor: false, sfx: 'maj9', intervals: [[0, '1'], [4, '3'], [7, '5'], [11, '7'], [2, '9']] },
             add9: { minor: false, sfx: 'add9', intervals: [[0, '1'], [4, '3'], [7, '5'], [2, '9']] },
-            dim: { minor: true, sfx: '\u00b0', intervals: [[0, '1'], [3, 'b3'], [6, 'b5']] },
-            dim7: { minor: true, sfx: '\u00b07', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [9, 'bb7']] },
+            dim: { minor: true, sfx: '°', intervals: [[0, '1'], [3, 'b3'], [6, 'b5']] },
+            dim7: { minor: true, sfx: '°7', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [9, 'bb7']] },
             aug: { minor: false, sfx: '+', intervals: [[0, '1'], [4, '3'], [8, '#5']] },
-            m7b5: { minor: true, sfx: '\u00f87', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [10, 'b7']] }
+            m7b5: { minor: true, sfx: 'ø7', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [10, 'b7']] }
         };
 
         const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -678,74 +684,74 @@
             ].join(" ");
         }
 
- function renderCircleOfFifths(selectedRoot, selectedQuality) {
-    const container = document.getElementById("circleOfFifthsContainer");
-    if (!container) return;
+        function renderCircleOfFifths(selectedRoot, selectedQuality) {
+            const container = document.getElementById("circleOfFifthsContainer");
+            if (!container) return;
 
-    const size = 300;
-    const cx = size / 2;
-    const cy = size / 2;
+            const size = 300;
+            const cx = size / 2;
+            const cy = size / 2;
 
-    const outerR = 144;
-    const midR = 96;
-    const innerR = 52;
-    const outerLabelR = 120;
-    const innerLabelR = 74;
+            const outerR = 144;
+            const midR = 96;
+            const innerR = 52;
+            const outerLabelR = 120;
+            const innerLabelR = 74;
 
-    const qualityInfo = ROMAN_TYPE[selectedQuality] || { minor: false, sfx: "" };
-    const isMinorActive = Boolean(qualityInfo.minor);
+            const qualityInfo = ROMAN_TYPE[selectedQuality] || { minor: false, sfx: "" };
+            const isMinorActive = Boolean(qualityInfo.minor);
 
-    let svg = `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactieve Kwintencirkel">`;
+            let svg = `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactieve Kwintencirkel">`;
 
-    // Buitenrand achtergrond
-    svg += `<circle cx="${cx}" cy="${cy}" r="${outerR + 2}" fill="#030712" stroke="#334155" stroke-width="2" />`;
+            // Buitenrand achtergrond
+            svg += `<circle cx="${cx}" cy="${cy}" r="${outerR + 2}" fill="#030712" stroke="#334155" stroke-width="2" />`;
 
-    const sliceAngle = (2 * Math.PI) / 12;
+            const sliceAngle = (2 * Math.PI) / 12;
 
-    CIRCLE_OF_FIFTHS.forEach((item, index) => {
-        const centerAngle = (-Math.PI / 2) + index * sliceAngle;
-        const startRad = centerAngle - sliceAngle / 2;
-        const endRad = centerAngle + sliceAngle / 2;
+            CIRCLE_OF_FIFTHS.forEach((item, index) => {
+                const centerAngle = (-Math.PI / 2) + index * sliceAngle;
+                const startRad = centerAngle - sliceAngle / 2;
+                const endRad = centerAngle + sliceAngle / 2;
 
-        // 1. Buitenste segment: actief wanneer kwaliteit NIET mineur is en root overeenkomt
-        const isOuterActive = (!isMinorActive && item.root === selectedRoot);
-        const outerPath = createRingWedgePath(cx, cy, outerR, midR, startRad, endRad);
-        const lx = cx + outerLabelR * Math.cos(centerAngle);
-        const ly = cy + outerLabelR * Math.sin(centerAngle);
-        const outerFontSize = item.label.length > 2 ? "11.5" : "14";
+                // 1. Buitenste segment: actief wanneer kwaliteit NIET mineur is en root overeenkomt
+                const isOuterActive = (!isMinorActive && item.root === selectedRoot);
+                const outerPath = createRingWedgePath(cx, cy, outerR, midR, startRad, endRad);
+                const lx = cx + outerLabelR * Math.cos(centerAngle);
+                const ly = cy + outerLabelR * Math.sin(centerAngle);
+                const outerFontSize = item.label.length > 2 ? "11.5" : "14";
 
-        svg += `<g class="cof-segment ${isOuterActive ? 'active' : ''}" data-root="${item.root}" data-quality="maj" role="button" aria-label="${item.label} Majeur">`;
-        svg += `<title>Kies ${item.label} Majeur</title>`;
-        svg += `<path d="${outerPath}" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" class="cof-wedge-outer" />`;
-        svg += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" font-size="${outerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-label ${isOuterActive ? 'active' : ''}">${item.label}</text>`;
-        svg += `</g>`;
+                svg += `<g class="cof-segment ${isOuterActive ? 'active' : ''}" data-root="${item.root}" data-quality="maj" role="button" aria-label="${item.label} Majeur">`;
+                svg += `<title>Kies ${item.label} Majeur</title>`;
+                svg += `<path d="${outerPath}" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" class="cof-wedge-outer" />`;
+                svg += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" font-size="${outerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-label ${isOuterActive ? 'active' : ''}">${item.label}</text>`;
+                svg += `</g>`;
 
-        // 2. Binnenste segment: actief wanneer kwaliteit WEL mineur is en minorRoot overeenkomt
-        const isInnerActive = (isMinorActive && item.minorRoot === selectedRoot);
-        const innerPath = createRingWedgePath(cx, cy, midR, innerR, startRad, endRad);
-        const sx = cx + innerLabelR * Math.cos(centerAngle);
-        const sy = cy + innerLabelR * Math.sin(centerAngle);
-        const innerFontSize = item.relMinor.length > 2 ? "10" : "11.5";
+                // 2. Binnenste segment: actief wanneer kwaliteit WEL mineur is en minorRoot overeenkomt
+                const isInnerActive = (isMinorActive && item.minorRoot === selectedRoot);
+                const innerPath = createRingWedgePath(cx, cy, midR, innerR, startRad, endRad);
+                const sx = cx + innerLabelR * Math.cos(centerAngle);
+                const sy = cy + innerLabelR * Math.sin(centerAngle);
+                const innerFontSize = item.relMinor.length > 2 ? "10" : "11.5";
 
-        svg += `<g class="cof-segment ${isInnerActive ? 'active' : ''}" data-root="${item.minorRoot}" data-quality="m" role="button" aria-label="${item.relMinor} Mineur">`;
-        svg += `<title>Kies ${item.relMinor} (Mineur)</title>`;
-        svg += `<path d="${innerPath}" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" class="cof-wedge-inner" />`;
-        svg += `<text x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" font-size="${innerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-sub ${isInnerActive ? 'active' : ''}">${item.relMinor}</text>`;
-        svg += `</g>`;
-    });
+                svg += `<g class="cof-segment ${isInnerActive ? 'active' : ''}" data-root="${item.minorRoot}" data-quality="m" role="button" aria-label="${item.relMinor} Mineur">`;
+                svg += `<title>Kies ${item.relMinor} (Mineur)</title>`;
+                svg += `<path d="${innerPath}" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" class="cof-wedge-inner" />`;
+                svg += `<text x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" font-size="${innerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-sub ${isInnerActive ? 'active' : ''}">${item.relMinor}</text>`;
+                svg += `</g>`;
+            });
 
-    // Centrale hub met het huidige gekozen akkoord
-    const centerChordName = formatChordName(selectedRoot, selectedQuality);
-    const modeLabel = isMinorActive ? "MINEUR" : "MAJEUR";
-    const centerFontSize = centerChordName.length > 5 ? "14" : (centerChordName.length > 3 ? "17" : "20");
+            // Centrale hub met het huidige gekozen akkoord
+            const centerChordName = formatChordName(selectedRoot, selectedQuality);
+            const modeLabel = isMinorActive ? "MINEUR" : "MAJEUR";
+            const centerFontSize = centerChordName.length > 5 ? "14" : (centerChordName.length > 3 ? "17" : "20");
 
-    svg += `<circle cx="${cx}" cy="${cy}" r="${innerR - 2}" fill="#030712" stroke="#34d399" stroke-width="2.5" />`;
-    svg += `<text x="${cx}" y="${cy - 14}" fill="#94a3b8" font-size="8" font-weight="700" letter-spacing="0.06em" text-anchor="middle">${modeLabel}</text>`;
-    svg += `<text x="${cx}" y="${cy + 6}" fill="#34d399" font-size="${centerFontSize}" font-weight="800" text-anchor="middle">${centerChordName}</text>`;
+            svg += `<circle cx="${cx}" cy="${cy}" r="${innerR - 2}" fill="#030712" stroke="#34d399" stroke-width="2.5" />`;
+            svg += `<text x="${cx}" y="${cy - 14}" fill="#94a3b8" font-size="8" font-weight="700" letter-spacing="0.06em" text-anchor="middle">${modeLabel}</text>`;
+            svg += `<text x="${cx}" y="${cy + 6}" fill="#34d399" font-size="${centerFontSize}" font-weight="800" text-anchor="middle">${centerChordName}</text>`;
 
-    svg += `</svg>`;
-    container.innerHTML = svg;
-}
+            svg += `</svg>`;
+            container.innerHTML = svg;
+        }
 
         function handleCircleClick(event) {
             const segment = event.target.closest(".cof-segment");
@@ -1029,16 +1035,39 @@
             } catch (err) {
                 console.warn("Kon PWA manifest niet koppelen:", err);
             }
+
             // Installatie-prompt afhandelen (Android / Chrome / Edge) + fallback uitleg
             let deferredPrompt = null;
             const installBtn = document.getElementById("installAppBtn");
             const installModal = document.getElementById("pwaInstallModal");
             const closeModalBtn = document.getElementById("closePwaModalBtn");
 
+            const isStandalone = () =>
+                window.matchMedia("(display-mode: standalone)").matches ||
+                window.navigator.standalone === true;
+
+            const updateInstallButtonVisibility = () => {
+                if (!installBtn) return;
+                installBtn.style.display = isStandalone() ? "none" : "inline-flex";
+            };
+
+            updateInstallButtonVisibility();
+            if (window.matchMedia) {
+                const standaloneQuery = window.matchMedia("(display-mode: standalone)");
+                if (standaloneQuery.addEventListener) {
+                    standaloneQuery.addEventListener("change", updateInstallButtonVisibility);
+                } else if (standaloneQuery.addListener) {
+                    standaloneQuery.addListener(updateInstallButtonVisibility);
+                }
+            }
+
             window.addEventListener("beforeinstallprompt", (event) => {
                 event.preventDefault();
                 deferredPrompt = event;
-                if (installBtn) installBtn.textContent = "⬇ Installeer App Nu";
+                if (installBtn && !isStandalone()) {
+                    installBtn.style.display = "inline-flex";
+                    installBtn.textContent = "⬇ Installeer App Nu";
+                }
             });
 
             if (installBtn) {
