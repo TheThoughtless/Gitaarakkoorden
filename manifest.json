@@ -1,21 +1,25 @@
 {
   "name": "Gitaar Akkoorden Calculator",
   "short_name": "Gitaarakkoorden",
+  "description": "Interactieve gitaar akkoorden calculator met Kwintencirkel en CAGED greepdiagrammen.",
   "start_url": "./?pwa=1",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#030712",
   "theme_color": "#030712",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
