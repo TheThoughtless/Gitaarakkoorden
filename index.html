@@ -93,6 +93,10 @@
             transform: translateY(-1px);
         }
 
+		#connectionStatus  {
+			display:none;
+		}
+
         @media all and (display-mode: standalone),
                all and (display-mode: minimal-ui),
                all and (display-mode: fullscreen) {
@@ -1194,10 +1198,10 @@
             const updateNetworkStatus = () => {
                 if (!statusBadge) return;
                 if (navigator.onLine) {
-                    statusBadge.textContent = "● PWA Gereed (Online)";
-                    statusBadge.classList.remove("is-offline");
+                    statusBadge.textContent = "● Online";
+                    statusBadge.classList.remove("offline");
                 } else {
-                    statusBadge.textContent = "● Offline Modus Actief";
+                    statusBadge.textContent = "● Offline";
                     statusBadge.classList.add("is-offline");
                 }
             };
