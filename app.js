@@ -33,36 +33,16 @@
  *      voor 1 vorm).
  *    - Een kwaliteit mag ook leeg (`{}`) of `[]` zijn als er nog geen
  *      basisvormen voor zijn geregistreerd.
- * 5. Grepen die NIET aan een bepaalde grondtoonvorm zijn gekoppeld:
- *    - Plaats deze onder de sleutel `shapes` binnen de akkoordkwaliteit:
- *      `shapes: [ [snaar6..snaar1], [snaar6..snaar1] ]` (of een losse
- *      fret-array `[snaar6..snaar1]`).
- *    - Omdat zo'n greep niet gekoppeld is aan een referentie-grondtoon om
- *      vanuit te transponeren, wordt hij direct op de opgegeven frets
- *      weergegeven (mits binnen `maxFretSelect`), en krijgen de groene
- *      `R`-stippen in het diagram automatisch de actieve grondtoon
- *      (`requestedRoot`).
- 
- const CANON = {
-    guitar: {
-        // Voorbeeld: grepen die niet aan een grondtoonvorm gekoppeld zijn
-        sus13: {
-            shapes: [
-                [-1, 3, 2, 3, 3, 5],
-                [1, -1, 1, 2, 3, 3]
-            ]
-        },
-
-        // Je kunt `shapes` ook combineren met gekoppelde grondtoonvormen (0..11)
-        maj: {
-            0: [[-1, 3, 2, 0, 1, 0]],
-            4: [[0, 2, 2, 1, 0, 0]],
-            shapes: [
-                [-1, -1, 5, 5, 5, 7]
-            ]
-        }
-    }
-};
+ * 5. Extra / losse grepen onder `shapes` MET expliciete grondtoon (`root`):
+ *    - Gebruik onder `shapes` objecten met `{ root: <0..11>, frets: [snaar6..snaar1] }`
+ *      (of `{ root: <0..11>, shapes: [[...], [...]] }`), of een array van zulke
+ *      objecten.
+ *    - `root` geeft de grondtoon (`0..11`) aan waarvoor de opgegeven `frets`
+ *      zijn geschreven (bijv. `root: 4` voor E). Bij het berekenen van een
+ *      ander akkoord (`requestedRoot`) transponeert de app automatisch met
+ *      `shift = (requestedRoot - root + 12) % 12` (+ optioneel octaven),
+ *      zodat bijvoorbeeld een greep voor Edim7 (`root: 4`) niet ongetransponeerd
+ *      als Bdim7 verschijnt.
  * ============================================================================ */
 const CANON = {
     guitar: {
@@ -144,9 +124,10 @@ const CANON = {
         dim: {
             0: [[-1, 3, 4, 5, 4, -1]]
         },
-        dim7: {
+       dim7: {
             0: [[-1, 3, 4, 2, 4, -1]],
-            4: [[-1, -1, 1, 2, 2, 2]]
+            4: [[-1, -1, 1, 2, 2, 2]],
+			shapes: [{root: 4, frets: [-1,-1,3,4,3,4]}]
         },
         aug: {
             0: [[-1, 3, 2, 1, 1, 0]]
@@ -159,14 +140,7 @@ const CANON = {
         '7sus4': {
             0: [[-1, 3, 3, 3, 1, 1]],
             2: [[-1, -1, 0, 2, 1, 3]]
-        },
-       sus13: {
-            shapes: [
-                [-1, 3, 2, 3, 3, 5],
-                [1, -1, 1, 2, 3, 3]
-            ]
-        },
-
+        }
     }
 };
 
@@ -188,11 +162,54 @@ const ROMAN_TYPE = {
     dim: { minor: true, sfx: '°', intervals: [[0, '1'], [3, 'b3'], [6, 'b5']] },
     dim7: { minor: true, sfx: '°7', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [9, 'bb7']] },
     aug: { minor: false, sfx: '+', intervals: [[0, '1'], [4, '3'], [8, '#5']] },
-    m7b5: { minor: true, sfx: 'ø7', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [10, 'b7']] },
-	sus13: { minor: false, sfx: '13sus4', intervals: [[0, '1'], [5, '4'], [7, '5'], [10, 'b7'], [2, '9'], [9, '13']] }
+    m7b5: { minor: true, sfx: 'ø7', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [10, 'b7']] }
+};
+
+const ACC_STR = { '-2': '\u266d\u266d', '-1': '\u266d', 0: '', 1: '\u266f', 2: '\u266f\u266f' };
+const ENHARMONIC = {
+    1: ['C\u266f', 'D\u266d'],
+    3: ['D\u266f', 'E\u266d'],
+    6: ['F\u266f', 'G\u266d'],
+    8: ['G\u266f', 'A\u266d'],
+    10: ['A\u266f', 'B\u266d']
 };
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+// Vervangt ASCII '#' en 'b' (na een nootletter) door nette Unicode-muziektekens uit ACC_STR / ENHARMONIC
+function formatAccidentalText(text) {
+    if (!text) return "";
+    return String(text).replace(/([A-Ga-g])(##|bb|#|b)/g, (_, letter, acc) => {
+        const upperLetter = letter.toUpperCase();
+        if (acc === "##") return `${upperLetter}${ACC_STR[2]}`;
+        if (acc === "bb") return `${upperLetter}${ACC_STR[-2]}`;
+        if (acc === "#") return `${upperLetter}${ACC_STR[1]}`;
+        if (acc === "b") return `${upperLetter}${ACC_STR[-1]}`;
+        return `${upperLetter}${acc}`;
+    });
+}
+
+// Geeft de weergavenaam van een chromatische toonhoogte (0..11), optioneel met voorkeur voor mollen ('flat') of kruizen ('sharp')
+function getPitchDisplayName(pitchIndex, preferAccidental = null) {
+    const normalizedPitch = ((pitchIndex % 12) + 12) % 12;
+    if (ENHARMONIC[normalizedPitch]) {
+        if (preferAccidental === "flat") return ENHARMONIC[normalizedPitch][1];
+        if (preferAccidental === "sharp") return ENHARMONIC[normalizedPitch][0];
+    }
+    return formatAccidentalText(NOTE_NAMES[normalizedPitch] || "C");
+}
+
+// Bepaalt of een grondtoon/kwaliteit bij voorkeur met mollen wordt gespeld
+function shouldPreferFlats(rootIndex, quality) {
+    const chordInfo = ROMAN_TYPE[quality];
+    if (chordInfo && Array.isArray(chordInfo.intervals)) {
+        const hasFlatInterval = chordInfo.intervals.some(([, label]) => /^b|#5|bb/.test(label));
+        if (hasFlatInterval && [1, 3, 5, 8, 10].includes(rootIndex)) {
+            return true;
+        }
+    }
+    return [1, 3, 5, 8, 10].includes(rootIndex);
+}
 const OPEN_STRING_PITCHES = [4, 9, 2, 7, 11, 4];
 const STRING_LABELS = ["E", "A", "D", "G", "B", "e"];
 
@@ -212,24 +229,45 @@ const CIRCLE_OF_FIFTHS = [
     { root: 5,  label: "F",     relMinor: "Dm",  minorRoot: 2 }
 ];
 
-// Normaliseert een invoer uit CANON.guitar naar een lijst van akkoordvormen (array van fret-arrays)
-function normalizeShapes(rawEntry) {
+// Normaliseert een invoer uit CANON.guitar naar een lijst van getransponeerde akkoordvormen:
+// [{ tableRoot: number|null, frets: number[] }]
+function normalizeShapes(rawEntry, fallbackRoot = null) {
     if (!rawEntry) return [];
 
-    // Ondersteun eventueel een object met `shapes`
-    if (!Array.isArray(rawEntry) && typeof rawEntry === "object" && Array.isArray(rawEntry.shapes)) {
-        return normalizeShapes(rawEntry.shapes);
+    // Object met `shapes` en eventueel `root`
+    if (!Array.isArray(rawEntry) && typeof rawEntry === "object") {
+        const entryRoot = typeof rawEntry.root === "number" ? rawEntry.root : fallbackRoot;
+        if (Array.isArray(rawEntry.frets) && rawEntry.frets.length === 6) {
+            return [{ tableRoot: entryRoot, frets: rawEntry.frets }];
+        }
+        if (Array.isArray(rawEntry.shapes)) {
+            return normalizeShapes(rawEntry.shapes, entryRoot);
+        }
+        return [];
     }
 
     if (!Array.isArray(rawEntry) || rawEntry.length === 0) return [];
 
-    // Als het eerste element al een array is, gaat het om meerdere vormen: [[...], [...]]
-    if (Array.isArray(rawEntry[0])) {
-        return rawEntry.filter(shape => Array.isArray(shape) && shape.length === 6);
+    // Enkele fret-array: [-1, 3, 2, 0, 1, 0]
+    if (typeof rawEntry[0] === "number") {
+        return rawEntry.length === 6 ? [{ tableRoot: fallbackRoot, frets: rawEntry }] : [];
     }
 
-    // Anders is het een enkele vorm (backwards-compatible): [-1, 3, 2, 0, 1, 0]
-    return rawEntry.length === 6 ? [rawEntry] : [];
+    // Lijst van elementen (fret-arrays of { root, frets } objecten)
+    const result = [];
+    for (const item of rawEntry) {
+        if (Array.isArray(item) && item.length === 6 && typeof item[0] === "number") {
+            result.push({ tableRoot: fallbackRoot, frets: item });
+        } else if (item && typeof item === "object") {
+            const itemRoot = typeof item.root === "number" ? item.root : fallbackRoot;
+            if (Array.isArray(item.frets) && item.frets.length === 6) {
+                result.push({ tableRoot: itemRoot, frets: item.frets });
+            } else if (Array.isArray(item.shapes)) {
+                result.push(...normalizeShapes(item.shapes, itemRoot));
+            }
+        }
+    }
+    return result;
 }
 
 function initDropdowns() {
@@ -248,29 +286,46 @@ function initDropdowns() {
 }
 
 function formatChordName(rootIndex, quality) {
-    const rootName = NOTE_NAMES[rootIndex] || "C";
+    const preferFlats = shouldPreferFlats(rootIndex, quality);
+    const rootName = getPitchDisplayName(rootIndex, preferFlats ? "flat" : "sharp");
     const chordInfo = ROMAN_TYPE[quality] || { minor: false, sfx: quality };
     const minorPrefix = quality === "m"
         ? "m"
         : (chordInfo.minor && !chordInfo.sfx.startsWith("m") ? "m" : "");
-    return `${rootName}${minorPrefix}${chordInfo.sfx}`;
+    const cleanSfx = formatAccidentalText(chordInfo.sfx);
+    return `${rootName}${minorPrefix}${cleanSfx}`;
+}
+
+function getChordNoteNames(rootIndex, quality) {
+    const chordInfo = ROMAN_TYPE[quality];
+    if (!chordInfo || !Array.isArray(chordInfo.intervals)) return [];
+
+    const preferFlats = shouldPreferFlats(rootIndex, quality);
+    return chordInfo.intervals.map(([semitones, intervalLabel], idx) => {
+        const notePitch = (rootIndex + semitones) % 12;
+        const accidentalPref = idx === 0
+            ? (preferFlats ? "flat" : "sharp")
+            : (/b|bb/.test(intervalLabel) ? "flat" : (/#/.test(intervalLabel) ? "sharp" : (preferFlats ? "flat" : "sharp")));
+        return {
+            name: getPitchDisplayName(notePitch, accidentalPref),
+            interval: formatAccidentalText(intervalLabel),
+            isRoot: idx === 0
+        };
+    });
 }
 
 function renderChordNotes(rootIndex, quality) {
     const notesBar = document.getElementById("chordNotesBar");
     if (!notesBar) return;
 
-    const chordInfo = ROMAN_TYPE[quality];
-    if (!chordInfo || !Array.isArray(chordInfo.intervals)) {
+    const chordNotes = getChordNoteNames(rootIndex, quality);
+    if (chordNotes.length === 0) {
         notesBar.innerHTML = "";
         return;
     }
 
-    const pillsHtml = chordInfo.intervals.map(([semitones, intervalLabel], idx) => {
-        const notePitch = (rootIndex + semitones) % 12;
-        const noteName = NOTE_NAMES[notePitch];
-        const isRoot = idx === 0;
-        return `<span class="note-pill ${isRoot ? "root" : ""}">${noteName} <span class="interval">(${intervalLabel})</span></span>`;
+    const pillsHtml = chordNotes.map(note => {
+        return `<span class="note-pill ${note.isRoot ? "root" : ""}">${note.name} <span class="interval">(${note.interval})</span></span>`;
     }).join("");
 
     notesBar.innerHTML = `<span class="notes-label">Noten:</span>${pillsHtml}`;
@@ -331,7 +386,7 @@ function renderCircleOfFifths(selectedRoot, selectedQuality) {
         svg += `<g class="cof-segment ${isOuterActive ? 'active' : ''}" data-root="${item.root}" data-quality="maj" role="button" aria-label="${item.label} Majeur">`;
         svg += `<title>Kies ${item.label} Majeur</title>`;
         svg += `<path d="${outerPath}" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" class="cof-wedge-outer" />`;
-        svg += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" font-size="${outerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-label ${isOuterActive ? 'active' : ''}">${item.label}</text>`;
+        svg += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" font-size="${outerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-label ${isOuterActive ? 'active' : ''}">${formatAccidentalText(item.label)}</text>`;
         svg += `</g>`;
 
         const isInnerActive = (isMinorActive && item.minorRoot === selectedRoot);
@@ -343,17 +398,19 @@ function renderCircleOfFifths(selectedRoot, selectedQuality) {
         svg += `<g class="cof-segment ${isInnerActive ? 'active' : ''}" data-root="${item.minorRoot}" data-quality="m" role="button" aria-label="${item.relMinor} Mineur">`;
         svg += `<title>Kies ${item.relMinor} (Mineur)</title>`;
         svg += `<path d="${innerPath}" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" class="cof-wedge-inner" />`;
-        svg += `<text x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" font-size="${innerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-sub ${isInnerActive ? 'active' : ''}">${item.relMinor}</text>`;
+        svg += `<text x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" font-size="${innerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-sub ${isInnerActive ? 'active' : ''}">${formatAccidentalText(item.relMinor)}</text>`;
         svg += `</g>`;
     });
 
     const centerChordName = formatChordName(selectedRoot, selectedQuality);
     const modeLabel = isMinorActive ? "MINEUR" : "MAJEUR";
-    const centerFontSize = centerChordName.length > 5 ? "14" : (centerChordName.length > 3 ? "17" : "20");
+    const centerFontSize = centerChordName.length > 6 ? "12.5" : (centerChordName.length > 4 ? "14.5" : "17");
+
+    const centerFontSizeClean = centerChordName.length > 5 ? "14" : (centerChordName.length > 3 ? "17" : "20");
 
     svg += `<circle cx="${cx}" cy="${cy}" r="${innerR - 2}" fill="#030712" stroke="#34d399" stroke-width="2.5" />`;
     svg += `<text x="${cx}" y="${cy - 14}" fill="#94a3b8" font-size="8" font-weight="700" letter-spacing="0.06em" text-anchor="middle">${modeLabel}</text>`;
-    svg += `<text x="${cx}" y="${cy + 6}" fill="#34d399" font-size="${centerFontSize}" font-weight="800" text-anchor="middle">${centerChordName}</text>`;
+    svg += `<text x="${cx}" y="${cy + 6}" fill="#34d399" font-size="${centerFontSizeClean}" font-weight="800" text-anchor="middle">${centerChordName}</text>`;
 
     svg += `</svg>`;
     container.innerHTML = svg;
@@ -398,44 +455,15 @@ function calculateVariants() {
     const seenSignatures = new Set();
     const variants = [];
 
-    // A) Vrije / niet aan een grondtoonvorm gekoppelde grepen onder `qualityData.shapes`
-    //    Deze worden direct (zonder transpositie) op de hals geplaatst
-    const unlinkedShapes = normalizeShapes(qualityData.shapes);
-    unlinkedShapes.forEach((frets, idx) => {
-        const playedFrets = frets.filter(f => f > 0);
-        const lowestFret = playedFrets.length > 0 ? Math.min(...playedFrets) : 0;
-        const highestFret = playedFrets.length > 0 ? Math.max(...playedFrets) : 0;
+    function addTransposedVariants(entries, sourceKind) {
+        entries.forEach(({ tableRoot, frets }, idx) => {
+            // Als een greep geen expliciete grondtoon (`tableRoot`) heeft, wordt hij direct geplaatst
+            const shifts = (typeof tableRoot === "number" && !Number.isNaN(tableRoot))
+                ? [((requestedRoot - tableRoot + 12) % 12), ((requestedRoot - tableRoot + 12) % 12) + 12]
+                : [0];
 
-        if (highestFret <= maxAllowedFret) {
-            const signature = frets.join(",");
-            if (!seenSignatures.has(signature)) {
-                seenSignatures.add(signature);
-                variants.push({
-                    tableRoot: null,
-                    shapeIndex: unlinkedShapes.length > 1 ? idx + 1 : null,
-                    lowestFret,
-                    frets
-                });
-            }
-        }
-    });
-
-    // B) Vormen gekoppeld aan een referentie-grondtoon (0..11), getransponeerd naar requestedRoot
-    for (const [keyStr, rawEntry] of Object.entries(qualityData)) {
-        if (keyStr === "shapes") continue;
-        const tableRoot = parseInt(keyStr, 10);
-        if (Number.isNaN(tableRoot)) continue;
-
-        const shapesList = normalizeShapes(rawEntry);
-        if (shapesList.length === 0) continue;
-
-        const baseDistance = (requestedRoot - tableRoot + 12) % 12;
-
-        shapesList.forEach((baseFrets, shapeIdx) => {
-            for (let octave = 0; octave <= 1; octave++) {
-                const totalShift = baseDistance + (octave * 12);
-                const transposedFrets = baseFrets.map(f => (f === -1 ? -1 : f + totalShift));
-
+            shifts.forEach((totalShift) => {
+                const transposedFrets = frets.map(f => (f === -1 ? -1 : f + totalShift));
                 const playedFrets = transposedFrets.filter(f => f > 0);
                 const lowestFret = playedFrets.length > 0 ? Math.min(...playedFrets) : 0;
                 const highestFret = playedFrets.length > 0 ? Math.max(...playedFrets) : 0;
@@ -445,15 +473,32 @@ function calculateVariants() {
                     if (!seenSignatures.has(signature)) {
                         seenSignatures.add(signature);
                         variants.push({
-                            tableRoot,
-                            shapeIndex: shapesList.length > 1 ? shapeIdx + 1 : null,
+                            tableRoot: typeof tableRoot === "number" ? tableRoot : null,
+                            sourceKind,
+                            shapeIndex: entries.length > 1 ? idx + 1 : null,
                             lowestFret,
                             frets: transposedFrets
                         });
                     }
                 }
-            }
+            });
         });
+    }
+
+    // A) Extra grepen onder `qualityData.shapes` (met eigen `root` transponeren ze mee naar requestedRoot)
+    const extraShapes = normalizeShapes(qualityData.shapes);
+    addTransposedVariants(extraShapes, "shape");
+
+    // B) Vormen gekoppeld aan een referentie-grondtoon (0..11), getransponeerd naar requestedRoot
+    for (const [keyStr, rawEntry] of Object.entries(qualityData)) {
+        if (keyStr === "shapes") continue;
+        const tableRoot = parseInt(keyStr, 10);
+        if (Number.isNaN(tableRoot)) continue;
+
+        const shapesList = normalizeShapes(rawEntry, tableRoot);
+        if (shapesList.length === 0) continue;
+
+        addTransposedVariants(shapesList, "root");
     }
 
     if (variants.length === 0) {
@@ -480,9 +525,10 @@ function calculateVariants() {
 
 function createChordCard(chordDisplayName, variant, requestedRoot) {
     const shapeSuffix = variant.shapeIndex ? ` #${variant.shapeIndex}` : "";
-    const shapeTitle = variant.tableRoot === null
-        ? `Losse greep${shapeSuffix}`
-        : `${NOTE_NAMES[variant.tableRoot] || "?"}-vorm${shapeSuffix}`;
+    const rootLabel = variant.tableRoot !== null ? getPitchDisplayName(variant.tableRoot, "sharp") : "?";
+    const shapeTitle = variant.sourceKind === "shape"
+        ? (variant.tableRoot !== null ? `Shape (${rootLabel}-basis)${shapeSuffix}` : `Losse greep${shapeSuffix}`)
+        : `${rootLabel}-vorm${shapeSuffix}`;
     const card = document.createElement("article");
     card.className = "card";
 
@@ -730,7 +776,7 @@ function initPWA() {
     // Service Worker registreren voor offline caching (indien ondersteund)
     if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
         const swCode = `
-            const CACHE_NAME = "canon-guitar-pwa-v8";
+            const CACHE_NAME = "canon-guitar-pwa-v12";
             const ASSETS = [
                 "./",
                 "./styles.css",
