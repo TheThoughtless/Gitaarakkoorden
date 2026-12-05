@@ -113,7 +113,8 @@ const CANON = {
             9: [[-1, 0, 2, 4, 2, 0]]
         },
         '9': {
-            0: [[-1, 3, 2, 3, 3, -1]]
+            0: [[-1, 3, 2, 3, 3, -1]],
+            4: [[0, 2, 0, 1, 0, 2]]
         },
         m9: {
             0: [[-1, 3, 1, 3, 3, -1]]
@@ -124,10 +125,10 @@ const CANON = {
         dim: {
             0: [[-1, 3, 4, 5, 4, -1]]
         },
-       dim7: {
+        dim7: {
             0: [[-1, 3, 4, 2, 4, -1]],
             4: [[-1, -1, 1, 2, 2, 2]],
-			shapes: [{root: 4, frets: [-1,-1,3,4,3,4]}]
+            shapes: [{ root: 4, frets: [-1, -1, 3, 4, 3, 4] }]
         },
         aug: {
             0: [[-1, 3, 2, 1, 1, 0]]
@@ -165,6 +166,144 @@ const ROMAN_TYPE = {
     m7b5: { minor: true, sfx: 'ø7', intervals: [[0, '1'], [3, 'b3'], [6, 'b5'], [10, 'b7']] }
 };
 
+const INTERVAL_ROLE_STYLES = {
+    root: {
+        key: "root",
+        fill: "#34d399",
+        ringStroke: "#34d399",
+        textColor: "#030712",
+        shortLabel: "R"
+    },
+    third: {
+        key: "third",
+        fill: "#38bdf8",
+        textColor: "#030712",
+        shortLabel: "3"
+    },
+    fifth: {
+        key: "fifth",
+        fill: "#fbbf24",
+        textColor: "#030712",
+        shortLabel: "5"
+    },
+    seventh: {
+        key: "seventh",
+        fill: "#f472b6",
+        textColor: "#030712",
+        shortLabel: "7"
+    },
+    extension: {
+        key: "extension",
+        fill: "#a78bfa",
+        textColor: "#030712",
+        shortLabel: "9"
+    },
+    other: {
+        key: "other",
+        fill: "#ef4444",
+        textColor: "#f8fafc",
+        shortLabel: "!"
+    }
+};
+
+function getIntervalRoleByLabel(intervalLabel) {
+    const clean = String(intervalLabel || "").trim();
+    if (clean === "1") return INTERVAL_ROLE_STYLES.root;
+    if (/3$/.test(clean)) return INTERVAL_ROLE_STYLES.third;
+    if (/5$/.test(clean)) return INTERVAL_ROLE_STYLES.fifth;
+    if (/(6|7)$/.test(clean)) return INTERVAL_ROLE_STYLES.seventh;
+    if (/(2|4|9|11|13)$/.test(clean)) return INTERVAL_ROLE_STYLES.extension;
+    return INTERVAL_ROLE_STYLES.other;
+}
+
+function getChordToneRole(notePitch, requestedRoot, quality) {
+    const semitoneOffset = ((notePitch - requestedRoot) % 12 + 12) % 12;
+    if (semitoneOffset === 0) {
+        return { ...INTERVAL_ROLE_STYLES.root, intervalText: "1", inChord: true };
+    }
+
+    const chordInfo = ROMAN_TYPE[quality];
+    if (chordInfo && Array.isArray(chordInfo.intervals)) {
+        const match = chordInfo.intervals.find(([semi]) => ((semi % 12) + 12) % 12 === semitoneOffset);
+        if (match) {
+            const role = getIntervalRoleByLabel(match[1]);
+            return {
+                ...role,
+                intervalText: formatAccidentalText(match[1]),
+                inChord: true
+            };
+        }
+    }
+
+    const fallbackMap = {
+        1: "♭2",
+        2: "2",
+        3: "♭3",
+        4: "3",
+        5: "4",
+        6: "♭5",
+        7: "5",
+        8: "♯5",
+        9: "6",
+        10: "♭7",
+        11: "7"
+    };
+    return {
+        ...INTERVAL_ROLE_STYLES.other,
+        intervalText: fallbackMap[semitoneOffset] || "?",
+        inChord: false
+    };
+}
+
+function validateChordAgainstRomanType(frets, requestedRoot, quality) {
+    const chordInfo = ROMAN_TYPE[quality];
+    if (!chordInfo || !Array.isArray(chordInfo.intervals)) {
+        return { isValid: true, warnings: [] };
+    }
+
+    const expectedOffsets = new Set(
+        chordInfo.intervals.map(([semi]) => ((semi % 12) + 12) % 12)
+    );
+    const playedOffsets = new Set();
+    const extraNotes = [];
+
+    frets.forEach((fret, stringIdx) => {
+        if (fret === -1) return;
+        const notePitch = (OPEN_STRING_PITCHES[stringIdx] + fret) % 12;
+        const offset = ((notePitch - requestedRoot) % 12 + 12) % 12;
+        playedOffsets.add(offset);
+
+        if (!expectedOffsets.has(offset)) {
+            const noteName = getChordNoteDisplayName(notePitch, quality);
+            extraNotes.push(`${noteName} (niet in ${quality})`);
+        }
+    });
+
+    const missingIntervals = [];
+    chordInfo.intervals.forEach(([semi, label]) => {
+        const offset = ((semi % 12) + 12) % 12;
+        if (!playedOffsets.has(offset)) {
+            const isOmissibleFifth = (label === "5" && offset === 7 && chordInfo.intervals.length >= 4);
+            if (!isOmissibleFifth) {
+                missingIntervals.push(formatAccidentalText(label));
+            }
+        }
+    });
+
+    const warnings = [];
+    if (extraNotes.length > 0) {
+        warnings.push(`Vreemde toon: ${[...new Set(extraNotes)].join(", ")}`);
+    }
+    if (missingIntervals.length > 0) {
+        warnings.push(`Ontbrekend interval: ${missingIntervals.join(", ")}`);
+    }
+
+    return {
+        isValid: warnings.length === 0,
+        warnings
+    };
+}
+
 const ACC_STR = { '-2': '\u266d\u266d', '-1': '\u266d', 0: '', 1: '\u266f', 2: '\u266f\u266f' };
 const ENHARMONIC = {
     1: ['C\u266f', 'D\u266d'],
@@ -176,7 +315,6 @@ const ENHARMONIC = {
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-// Vervangt ASCII '#' en 'b' (na een nootletter) door nette Unicode-muziektekens uit ACC_STR / ENHARMONIC
 function formatAccidentalText(text) {
     if (!text) return "";
     return String(text).replace(/([A-Ga-g])(##|bb|#|b)/g, (_, letter, acc) => {
@@ -189,7 +327,6 @@ function formatAccidentalText(text) {
     });
 }
 
-// Geeft de weergavenaam van een chromatische toonhoogte (0..11), optioneel met voorkeur voor mollen ('flat') of kruizen ('sharp')
 function getPitchDisplayName(pitchIndex, preferAccidental = null) {
     const normalizedPitch = ((pitchIndex % 12) + 12) % 12;
     if (ENHARMONIC[normalizedPitch]) {
@@ -199,42 +336,39 @@ function getPitchDisplayName(pitchIndex, preferAccidental = null) {
     return formatAccidentalText(NOTE_NAMES[normalizedPitch] || "C");
 }
 
-// Bepaalt of een grondtoon/kwaliteit bij voorkeur met mollen wordt gespeld
-function shouldPreferFlats(rootIndex, quality) {
+function getAccidentalPreferenceByQuality(quality) {
     const chordInfo = ROMAN_TYPE[quality];
-    if (chordInfo && Array.isArray(chordInfo.intervals)) {
-        const hasFlatInterval = chordInfo.intervals.some(([, label]) => /^b|#5|bb/.test(label));
-        if (hasFlatInterval && [1, 3, 5, 8, 10].includes(rootIndex)) {
-            return true;
-        }
+    if (chordInfo && chordInfo.minor === true) {
+        return "flat";
     }
-    return [1, 3, 5, 8, 10].includes(rootIndex);
+    return "sharp";
 }
+
+function getChordNoteDisplayName(pitchIndex, quality) {
+    return getPitchDisplayName(pitchIndex, getAccidentalPreferenceByQuality(quality));
+}
+
 const OPEN_STRING_PITCHES = [4, 9, 2, 7, 11, 4];
 const STRING_LABELS = ["E", "A", "D", "G", "B", "e"];
 
-// Kwintencirkel volgorde met de klok mee vanaf 12 uur (Majeur buitenring + parallelle Mineur binnenring)
 const CIRCLE_OF_FIFTHS = [
-    { root: 0,  label: "C",     relMinor: "Am",  minorRoot: 9 },
-    { root: 7,  label: "G",     relMinor: "Em",  minorRoot: 4 },
-    { root: 2,  label: "D",     relMinor: "Bm",  minorRoot: 11 },
-    { root: 9,  label: "A",     relMinor: "F#m", minorRoot: 6 },
-    { root: 4,  label: "E",     relMinor: "C#m", minorRoot: 1 },
-    { root: 11, label: "B",     relMinor: "G#m", minorRoot: 8 },
-    { root: 6,  label: "F#/Gb", relMinor: "D#m", minorRoot: 3 },
-    { root: 1,  label: "Db",    relMinor: "Bbm", minorRoot: 10 },
-    { root: 8,  label: "Ab",    relMinor: "Fm",  minorRoot: 5 },
-    { root: 3,  label: "Eb",    relMinor: "Cm",  minorRoot: 0 },
-    { root: 10, label: "Bb",    relMinor: "Gm",  minorRoot: 7 },
-    { root: 5,  label: "F",     relMinor: "Dm",  minorRoot: 2 }
+    { root: 0,  label: "C",       relMinor: "Am",      minorRoot: 9 },
+    { root: 7,  label: "G",       relMinor: "Em",      minorRoot: 4 },
+    { root: 2,  label: "D",       relMinor: "Bm",      minorRoot: 11 },
+    { root: 9,  label: "A",       relMinor: "F#m",     minorRoot: 6 },
+    { root: 4,  label: "E",       relMinor: "C#m",     minorRoot: 1 },
+    { root: 11, label: "B",       relMinor: "G#m",     minorRoot: 8 },
+    { root: 6,  label: "F#/Gb",   relMinor: "D#m/Ebm", minorRoot: 3 },
+    { root: 1,  label: "Db/C#",   relMinor: "Bbm/A#m", minorRoot: 10 },
+    { root: 8,  label: "Ab/G#",   relMinor: "Fm",      minorRoot: 5 },
+    { root: 3,  label: "Eb/D#",   relMinor: "Cm",      minorRoot: 0 },
+    { root: 10, label: "Bb/A#",   relMinor: "Gm",      minorRoot: 7 },
+    { root: 5,  label: "F",       relMinor: "Dm",      minorRoot: 2 }
 ];
 
-// Normaliseert een invoer uit CANON.guitar naar een lijst van getransponeerde akkoordvormen:
-// [{ tableRoot: number|null, frets: number[] }]
 function normalizeShapes(rawEntry, fallbackRoot = null) {
     if (!rawEntry) return [];
 
-    // Object met `shapes` en eventueel `root`
     if (!Array.isArray(rawEntry) && typeof rawEntry === "object") {
         const entryRoot = typeof rawEntry.root === "number" ? rawEntry.root : fallbackRoot;
         if (Array.isArray(rawEntry.frets) && rawEntry.frets.length === 6) {
@@ -248,12 +382,10 @@ function normalizeShapes(rawEntry, fallbackRoot = null) {
 
     if (!Array.isArray(rawEntry) || rawEntry.length === 0) return [];
 
-    // Enkele fret-array: [-1, 3, 2, 0, 1, 0]
     if (typeof rawEntry[0] === "number") {
         return rawEntry.length === 6 ? [{ tableRoot: fallbackRoot, frets: rawEntry }] : [];
     }
 
-    // Lijst van elementen (fret-arrays of { root, frets } objecten)
     const result = [];
     for (const item of rawEntry) {
         if (Array.isArray(item) && item.length === 6 && typeof item[0] === "number") {
@@ -270,65 +402,72 @@ function normalizeShapes(rawEntry, fallbackRoot = null) {
     return result;
 }
 
-function initDropdowns() {
-    const qualitySelect = document.getElementById("qualitySelect");
-    if (!qualitySelect) return;
+let currentRoot = 4; // Standaard E
+let currentQuality = Object.keys(CANON.guitar)[0] || "maj";
+let diagramLabelMode = "intervals";
 
-    qualitySelect.innerHTML = "";
-    for (const quality of Object.keys(CANON.guitar)) {
-        const opt = document.createElement("option");
-        opt.value = quality;
-        const info = ROMAN_TYPE[quality];
-        const displaySfx = info ? (info.minor && quality !== "m" ? `m${info.sfx}` : (info.sfx || (info.minor ? "m" : "maj"))) : quality;
-        opt.textContent = `${quality} (${displaySfx})`;
-        qualitySelect.appendChild(opt);
+function getQualityPillNotations(quality) {
+    const primary = formatAccidentalText(quality).trim();
+    const info = ROMAN_TYPE[quality];
+    if (!info) return primary ? [primary] : [];
+
+    let secondary = "";
+    if (quality === "m") {
+        secondary = "m";
+    } else if (info.minor) {
+        const clean = formatAccidentalText(info.sfx).trim();
+        secondary = clean ? (clean.startsWith("m") ? clean : `m${clean}`) : "m";
+    } else {
+        const clean = formatAccidentalText(info.sfx).trim();
+        secondary = clean || "maj";
     }
+
+    const notations = [];
+    if (primary) notations.push(primary);
+    if (secondary && !notations.includes(secondary)) {
+        notations.push(secondary);
+    }
+    return notations;
+}
+
+function renderQualityPills() {
+    const container = document.getElementById("qualityPillsContainer");
+    if (!container) return;
+
+    container.innerHTML = "";
+    const qualities = Object.keys(CANON.guitar);
+
+    qualities.forEach((quality) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `quality-pill ${quality === currentQuality ? "active" : ""}`;
+        btn.dataset.quality = quality;
+        btn.setAttribute("aria-pressed", String(quality === currentQuality));
+
+        const notations = getQualityPillNotations(quality);
+        const pillsContent = notations.length > 1
+            ? `<span class="q-key">${notations[0]}</span><span class="q-sfx">${notations[1]}</span>`
+            : `<span class="q-key">${notations[0] || formatAccidentalText(quality)}</span>`;
+
+        btn.innerHTML = pillsContent;
+
+        btn.addEventListener("click", () => {
+            currentQuality = quality;
+            syncAndCalculate();
+        });
+
+        container.appendChild(btn);
+    });
 }
 
 function formatChordName(rootIndex, quality) {
-    const preferFlats = shouldPreferFlats(rootIndex, quality);
-    const rootName = getPitchDisplayName(rootIndex, preferFlats ? "flat" : "sharp");
+    const rootName = getChordNoteDisplayName(rootIndex, quality);
     const chordInfo = ROMAN_TYPE[quality] || { minor: false, sfx: quality };
     const minorPrefix = quality === "m"
         ? "m"
         : (chordInfo.minor && !chordInfo.sfx.startsWith("m") ? "m" : "");
     const cleanSfx = formatAccidentalText(chordInfo.sfx);
     return `${rootName}${minorPrefix}${cleanSfx}`;
-}
-
-function getChordNoteNames(rootIndex, quality) {
-    const chordInfo = ROMAN_TYPE[quality];
-    if (!chordInfo || !Array.isArray(chordInfo.intervals)) return [];
-
-    const preferFlats = shouldPreferFlats(rootIndex, quality);
-    return chordInfo.intervals.map(([semitones, intervalLabel], idx) => {
-        const notePitch = (rootIndex + semitones) % 12;
-        const accidentalPref = idx === 0
-            ? (preferFlats ? "flat" : "sharp")
-            : (/b|bb/.test(intervalLabel) ? "flat" : (/#/.test(intervalLabel) ? "sharp" : (preferFlats ? "flat" : "sharp")));
-        return {
-            name: getPitchDisplayName(notePitch, accidentalPref),
-            interval: formatAccidentalText(intervalLabel),
-            isRoot: idx === 0
-        };
-    });
-}
-
-function renderChordNotes(rootIndex, quality) {
-    const notesBar = document.getElementById("chordNotesBar");
-    if (!notesBar) return;
-
-    const chordNotes = getChordNoteNames(rootIndex, quality);
-    if (chordNotes.length === 0) {
-        notesBar.innerHTML = "";
-        return;
-    }
-
-    const pillsHtml = chordNotes.map(note => {
-        return `<span class="note-pill ${note.isRoot ? "root" : ""}">${note.name} <span class="interval">(${note.interval})</span></span>`;
-    }).join("");
-
-    notesBar.innerHTML = `<span class="notes-label">Noten:</span>${pillsHtml}`;
 }
 
 function createRingWedgePath(cx, cy, rOuter, rInner, startRad, endRad) {
@@ -381,31 +520,37 @@ function renderCircleOfFifths(selectedRoot, selectedQuality) {
         const outerPath = createRingWedgePath(cx, cy, outerR, midR, startRad, endRad);
         const lx = cx + outerLabelR * Math.cos(centerAngle);
         const ly = cy + outerLabelR * Math.sin(centerAngle);
-        const outerFontSize = item.label.length > 2 ? "11.5" : "14";
+        const formattedOuterLabel = formatAccidentalText(item.label);
+        const outerFontSize = formattedOuterLabel.length > 4 ? "8.8" : (formattedOuterLabel.length > 2 ? "10.2" : "13.5");
+        const outerFill = isOuterActive ? "#059669" : "#1e293b";
+        const outerStroke = isOuterActive ? "#6ee7b7" : "#0f172a";
+        const outerStrokeWidth = isOuterActive ? "2.5" : "1.5";
 
-        svg += `<g class="cof-segment ${isOuterActive ? 'active' : ''}" data-root="${item.root}" data-quality="maj" role="button" aria-label="${item.label} Majeur">`;
-        svg += `<title>Kies ${item.label} Majeur</title>`;
-        svg += `<path d="${outerPath}" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" class="cof-wedge-outer" />`;
-        svg += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" font-size="${outerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-label ${isOuterActive ? 'active' : ''}">${formatAccidentalText(item.label)}</text>`;
+        svg += `<g class="cof-segment ${isOuterActive ? 'active' : ''}" data-root="${item.root}" data-quality="maj" role="button" aria-label="${formattedOuterLabel} Majeur">`;
+        svg += `<title>Kies ${formattedOuterLabel} Majeur</title>`;
+        svg += `<path d="${outerPath}" fill="${outerFill}" stroke="${outerStroke}" stroke-width="${outerStrokeWidth}" class="cof-wedge-outer" />`;
+        svg += `<text x="${lx.toFixed(2)}" y="${ly.toFixed(2)}" font-size="${outerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-label ${isOuterActive ? 'active' : ''}">${formattedOuterLabel}</text>`;
         svg += `</g>`;
 
         const isInnerActive = (isMinorActive && item.minorRoot === selectedRoot);
         const innerPath = createRingWedgePath(cx, cy, midR, innerR, startRad, endRad);
         const sx = cx + innerLabelR * Math.cos(centerAngle);
         const sy = cy + innerLabelR * Math.sin(centerAngle);
-        const innerFontSize = item.relMinor.length > 2 ? "10" : "11.5";
+        const formattedInnerLabel = formatAccidentalText(item.relMinor);
+        const innerFontSize = formattedInnerLabel.length > 4 ? "7.4" : (formattedInnerLabel.length > 2 ? "8.6" : "11");
+        const innerFill = isInnerActive ? "#047857" : "#0f172a";
+        const innerStroke = isInnerActive ? "#6ee7b7" : "#1e293b";
+        const innerStrokeWidth = isInnerActive ? "2.5" : "1.5";
 
-        svg += `<g class="cof-segment ${isInnerActive ? 'active' : ''}" data-root="${item.minorRoot}" data-quality="m" role="button" aria-label="${item.relMinor} Mineur">`;
-        svg += `<title>Kies ${item.relMinor} (Mineur)</title>`;
-        svg += `<path d="${innerPath}" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" class="cof-wedge-inner" />`;
-        svg += `<text x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" font-size="${innerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-sub ${isInnerActive ? 'active' : ''}">${formatAccidentalText(item.relMinor)}</text>`;
+        svg += `<g class="cof-segment ${isInnerActive ? 'active' : ''}" data-root="${item.minorRoot}" data-quality="m" role="button" aria-label="${formattedInnerLabel} Mineur">`;
+        svg += `<title>Kies ${formattedInnerLabel} (Mineur)</title>`;
+        svg += `<path d="${innerPath}" fill="${innerFill}" stroke="${innerStroke}" stroke-width="${innerStrokeWidth}" class="cof-wedge-inner" />`;
+        svg += `<text x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" font-size="${innerFontSize}" text-anchor="middle" dominant-baseline="central" class="cof-sub ${isInnerActive ? 'active' : ''}">${formattedInnerLabel}</text>`;
         svg += `</g>`;
     });
 
     const centerChordName = formatChordName(selectedRoot, selectedQuality);
     const modeLabel = isMinorActive ? "MINEUR" : "MAJEUR";
-    const centerFontSize = centerChordName.length > 6 ? "12.5" : (centerChordName.length > 4 ? "14.5" : "17");
-
     const centerFontSizeClean = centerChordName.length > 5 ? "14" : (centerChordName.length > 3 ? "17" : "20");
 
     svg += `<circle cx="${cx}" cy="${cy}" r="${innerR - 2}" fill="#030712" stroke="#34d399" stroke-width="2.5" />`;
@@ -424,31 +569,30 @@ function handleCircleClick(event) {
     const targetQuality = segment.getAttribute("data-quality");
     if (Number.isNaN(rootVal) || !targetQuality) return;
 
-    const rootSelect = document.getElementById("rootSelect");
-    const qualitySelect = document.getElementById("qualitySelect");
-
-    rootSelect.value = String(rootVal);
-    qualitySelect.value = targetQuality;
+    currentRoot = rootVal;
+    if (targetQuality === "maj" && ROMAN_TYPE[currentQuality]?.minor) {
+        currentQuality = "maj";
+    } else if (targetQuality === "m" && !ROMAN_TYPE[currentQuality]?.minor) {
+        currentQuality = CANON.guitar.m ? "m" : targetQuality;
+    }
 
     syncAndCalculate();
 }
 
 function calculateVariants() {
-    const requestedRoot = parseInt(document.getElementById("rootSelect").value, 10);
-    const quality = document.getElementById("qualitySelect").value;
+    const requestedRoot = currentRoot;
+    const quality = currentQuality;
     const maxAllowedFret = parseInt(document.getElementById("maxFretSelect").value, 10);
     const grid = document.getElementById("resultsGrid");
-    const statusEl = document.getElementById("statusMessage");
 
-    if (!grid || !statusEl || Number.isNaN(requestedRoot)) return;
+    if (!grid || Number.isNaN(requestedRoot)) return;
 
     grid.innerHTML = "";
     const chordDisplayName = formatChordName(requestedRoot, quality);
-    renderChordNotes(requestedRoot, quality);
 
     const qualityData = CANON.guitar[quality];
     if (!qualityData || typeof qualityData !== "object") {
-        statusEl.textContent = `Geen basisvormen geregistreerd voor ${chordDisplayName}`;
+        grid.innerHTML = `<p class="empty-message">Geen basisvormen geregistreerd voor ${chordDisplayName}</p>`;
         return;
     }
 
@@ -457,7 +601,6 @@ function calculateVariants() {
 
     function addTransposedVariants(entries, sourceKind) {
         entries.forEach(({ tableRoot, frets }, idx) => {
-            // Als een greep geen expliciete grondtoon (`tableRoot`) heeft, wordt hij direct geplaatst
             const shifts = (typeof tableRoot === "number" && !Number.isNaN(tableRoot))
                 ? [((requestedRoot - tableRoot + 12) % 12), ((requestedRoot - tableRoot + 12) % 12) + 12]
                 : [0];
@@ -485,11 +628,9 @@ function calculateVariants() {
         });
     }
 
-    // A) Extra grepen onder `qualityData.shapes` (met eigen `root` transponeren ze mee naar requestedRoot)
     const extraShapes = normalizeShapes(qualityData.shapes);
     addTransposedVariants(extraShapes, "shape");
 
-    // B) Vormen gekoppeld aan een referentie-grondtoon (0..11), getransponeerd naar requestedRoot
     for (const [keyStr, rawEntry] of Object.entries(qualityData)) {
         if (keyStr === "shapes") continue;
         const tableRoot = parseInt(keyStr, 10);
@@ -502,39 +643,53 @@ function calculateVariants() {
     }
 
     if (variants.length === 0) {
-        const hasAnyShapes = Object.entries(qualityData).some(([k, entry]) =>
-            k === "shapes" ? normalizeShapes(entry).length > 0 : normalizeShapes(entry).length > 0
-        );
-        statusEl.textContent = hasAnyShapes
+        const hasAnyShapes = Object.entries(qualityData).some(([, entry]) => normalizeShapes(entry).length > 0);
+        const msg = hasAnyShapes
             ? `0 speelbare posities gevonden voor ${chordDisplayName} binnen fret ${maxAllowedFret}`
             : `Geen basisvormen geregistreerd voor ${chordDisplayName}`;
+        grid.innerHTML = `<p class="empty-message">${msg}</p>`;
         return;
     }
 
     variants.sort((a, b) => a.lowestFret - b.lowestFret);
 
-    const countLabel = variants.length === 1 ? "speelbare positie" : "speelbare posities";
-    statusEl.textContent = `${variants.length} ${countLabel} gevonden voor ${chordDisplayName}`;
-
     const fragment = document.createDocumentFragment();
     variants.forEach(variant => {
-        fragment.appendChild(createChordCard(chordDisplayName, variant, requestedRoot));
+        fragment.appendChild(createChordCard(chordDisplayName, variant, requestedRoot, quality));
     });
     grid.appendChild(fragment);
 }
 
-function createChordCard(chordDisplayName, variant, requestedRoot) {
+function escapeHtmlAttr(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
+function createChordCard(chordDisplayName, variant, requestedRoot, quality) {
     const shapeSuffix = variant.shapeIndex ? ` #${variant.shapeIndex}` : "";
-    const rootLabel = variant.tableRoot !== null ? getPitchDisplayName(variant.tableRoot, "sharp") : "?";
+    const rootLabel = variant.tableRoot !== null ? getChordNoteDisplayName(variant.tableRoot, quality) : "?";
     const shapeTitle = variant.sourceKind === "shape"
         ? (variant.tableRoot !== null ? `Shape (${rootLabel}-basis)${shapeSuffix}` : `Losse greep${shapeSuffix}`)
         : `${rootLabel}-vorm${shapeSuffix}`;
-    const card = document.createElement("article");
-    card.className = "card";
 
-    const svg = generateSVG(variant.frets, requestedRoot);
+    const validation = validateChordAgainstRomanType(variant.frets, requestedRoot, quality);
+    const card = document.createElement("article");
+    card.className = validation.isValid ? "card" : "card card-warning";
+
+    const svg = generateSVG(variant.frets, requestedRoot, quality);
     const fretLabel = variant.lowestFret === 0 ? "Open" : `Fret ${variant.lowestFret}`;
     const badgeClass = variant.lowestFret >= 7 ? "fret-badge high" : "fret-badge";
+
+    const warningDetail = validation.warnings.join(" • ");
+    const warningHtml = validation.isValid
+        ? ""
+        : `<div class="chord-warning-badge" title="${escapeHtmlAttr(warningDetail)}" role="status" aria-label="Waarschuwing: ${escapeHtmlAttr(warningDetail)}">
+               <span class="warning-triangle" aria-hidden="true">&#9888;</span>
+               <span class="warning-text">${escapeHtmlAttr(warningDetail)}</span>
+           </div>`;
 
     card.innerHTML = `
         <div class="card-header">
@@ -545,6 +700,7 @@ function createChordCard(chordDisplayName, variant, requestedRoot) {
             <div class="chord-name">${chordDisplayName}</div>
             <div class="frets-text">[ ${variant.frets.map(f => (f === -1 ? "x" : f)).join(" ")} ]</div>
             <div class="svg-wrapper">${svg}</div>
+            ${warningHtml}
         </div>
     `;
     return card;
@@ -569,7 +725,7 @@ function detectBarre(frets, minActiveFret) {
     return { fret: minActiveFret, startString, endString };
 }
 
-function generateSVG(frets, requestedRoot) {
+function generateSVG(frets, requestedRoot, quality = currentQuality) {
     const activeFrets = frets.filter(f => f > 0);
     const minActiveFret = activeFrets.length > 0 ? Math.min(...activeFrets) : 1;
     const maxActiveFret = activeFrets.length > 0 ? Math.max(...activeFrets) : 4;
@@ -616,8 +772,10 @@ function generateSVG(frets, requestedRoot) {
         const x2 = startX + barre.endString * stringSpacing;
         const barHeight = 11;
 
-        svg += `<rect x="${x1 - 5.5}" y="${cy - barHeight / 2}" width="${(x2 - x1) + 11}" height="${barHeight}" rx="${barHeight / 2}" fill="#6366f1" fill-opacity="0.45" stroke="#818cf8" stroke-width="1.5" />`;
+        svg += `<rect x="${x1 - 5.5}" y="${cy - barHeight / 2}" width="${(x2 - x1) + 11}" height="${barHeight}" rx="${barHeight / 2}" fill="#64748b" fill-opacity="0.32" stroke="#94a3b8" stroke-width="1.2" />`;
     }
+
+    const showNoteNames = diagramLabelMode === "notes";
 
     frets.forEach((fret, stringIdx) => {
         const cx = startX + stringIdx * stringSpacing;
@@ -628,14 +786,27 @@ function generateSVG(frets, requestedRoot) {
         }
 
         const notePitch = (OPEN_STRING_PITCHES[stringIdx] + fret) % 12;
-        const isRoot = notePitch === requestedRoot;
+        const toneRole = getChordToneRole(notePitch, requestedRoot, quality);
+        const isRoot = toneRole.key === "root";
+        const noteName = getChordNoteDisplayName(notePitch, quality);
+
+        const centerText = showNoteNames
+            ? noteName
+            : (isRoot ? "R" : toneRole.intervalText);
 
         if (fret === 0) {
+            const openCy = startY - 11;
             if (isRoot) {
-                svg += `<circle cx="${cx}" cy="${startY - 10}" r="4.5" fill="#34d399" />`;
-                svg += `<text x="${cx}" y="${startY - 7.5}" fill="#030712" font-size="6.5" font-weight="bold" text-anchor="middle">R</text>`;
+                svg += `<circle cx="${cx}" cy="${openCy}" r="7.2" fill="none" stroke="${toneRole.ringStroke}" stroke-width="1.5" />`;
+                svg += `<circle cx="${cx}" cy="${openCy}" r="5" fill="${toneRole.fill}" />`;
+                const fontSize = centerText.length > 1 ? "5.6" : "6.5";
+                svg += `<text x="${cx}" y="${openCy + 2.2}" fill="${toneRole.textColor}" font-size="${fontSize}" font-family="sans-serif" font-weight="800" text-anchor="middle">${centerText}</text>`;
             } else {
-                svg += `<circle cx="${cx}" cy="${startY - 10}" r="3.5" fill="none" stroke="#94a3b8" stroke-width="1.5" />`;
+                svg += `<circle cx="${cx}" cy="${openCy}" r="5.5" fill="none" stroke="${toneRole.fill}" stroke-width="1.8" />`;
+                if (centerText) {
+                    const labelSize = centerText.length > 2 ? "4.9" : (centerText.length > 1 ? "5.4" : "6.2");
+                    svg += `<text x="${cx}" y="${openCy + 2.1}" fill="${toneRole.fill}" font-size="${labelSize}" font-family="sans-serif" font-weight="800" text-anchor="middle">${centerText}</text>`;
+                }
             }
             return;
         }
@@ -644,10 +815,16 @@ function generateSVG(frets, requestedRoot) {
         const cy = startY + (fretLoc - 0.5) * fretSpacing;
 
         if (isRoot) {
-            svg += `<circle cx="${cx}" cy="${cy}" r="6.5" fill="#34d399" />`;
-            svg += `<text x="${cx}" y="${cy + 2.5}" fill="#030712" font-size="7.5" font-family="sans-serif" font-weight="bold" text-anchor="middle">R</text>`;
+            svg += `<circle cx="${cx}" cy="${cy}" r="8.4" fill="none" stroke="${toneRole.ringStroke}" stroke-width="1.6" />`;
+            svg += `<circle cx="${cx}" cy="${cy}" r="6" fill="${toneRole.fill}" />`;
+            const fontSize = centerText.length > 1 ? "6.2" : "7.2";
+            svg += `<text x="${cx}" y="${cy + 2.3}" fill="${toneRole.textColor}" font-size="${fontSize}" font-family="sans-serif" font-weight="800" text-anchor="middle">${centerText}</text>`;
         } else {
-            svg += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#6366f1" />`;
+            svg += `<circle cx="${cx}" cy="${cy}" r="6.2" fill="${toneRole.fill}" />`;
+            if (centerText) {
+                const fontSize = centerText.length > 2 ? "5.4" : (centerText.length > 1 ? "6" : "6.8");
+                svg += `<text x="${cx}" y="${cy + 2.3}" fill="${toneRole.textColor}" font-size="${fontSize}" font-family="sans-serif" font-weight="800" text-anchor="middle">${centerText}</text>`;
+            }
         }
     });
 
@@ -655,28 +832,39 @@ function generateSVG(frets, requestedRoot) {
     return svg;
 }
 
-function syncAndCalculate() {
-    const rootSelect = document.getElementById("rootSelect");
-    const qualitySelect = document.getElementById("qualitySelect");
-    if (!rootSelect || !qualitySelect) return;
+function initDiagramDisplaySwitch() {
+    const switchInput = document.getElementById("diagramLabelSwitch");
+    const optIntervals = document.getElementById("switchOptIntervals");
+    const optNotes = document.getElementById("switchOptNotes");
+    if (!switchInput) return;
 
-    const currentRoot = parseInt(rootSelect.value, 10);
-    const currentQuality = qualitySelect.value;
+    const updateSwitchUI = () => {
+        diagramLabelMode = switchInput.checked ? "notes" : "intervals";
+        if (optIntervals) optIntervals.classList.toggle("active", !switchInput.checked);
+        if (optNotes) optNotes.classList.toggle("active", switchInput.checked);
+    };
+
+    updateSwitchUI();
+    switchInput.addEventListener("change", () => {
+        updateSwitchUI();
+        calculateVariants();
+    });
+}
+
+function syncAndCalculate() {
+    renderQualityPills();
     renderCircleOfFifths(currentRoot, currentQuality);
     calculateVariants();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    initDropdowns();
+    renderQualityPills();
+    initDiagramDisplaySwitch();
 
     const circleContainer = document.getElementById("circleOfFifthsContainer");
-    const rootSelect = document.getElementById("rootSelect");
-    const qualitySelect = document.getElementById("qualitySelect");
     const maxFretSelect = document.getElementById("maxFretSelect");
 
     if (circleContainer) circleContainer.addEventListener("click", handleCircleClick);
-    if (rootSelect) rootSelect.addEventListener("change", syncAndCalculate);
-    if (qualitySelect) qualitySelect.addEventListener("change", syncAndCalculate);
     if (maxFretSelect) maxFretSelect.addEventListener("change", calculateVariants);
 
     syncAndCalculate();
@@ -773,10 +961,9 @@ function initPWA() {
         if (installBtn) installBtn.style.display = "none";
     });
 
-    // Service Worker registreren voor offline caching (indien ondersteund)
     if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
         const swCode = `
-            const CACHE_NAME = "canon-guitar-pwa-v12";
+            const CACHE_NAME = "canon-guitar-pwa-v18";
             const ASSETS = [
                 "./",
                 "./styles.css",

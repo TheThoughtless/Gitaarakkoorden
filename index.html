@@ -45,26 +45,8 @@
 
             <div class="right-controls">
                 <div class="control-group">
-                    <label for="rootSelect">Grondtoon (Root)</label>
-                    <select id="rootSelect">
-                        <option value="0">C</option>
-                        <option value="1">C# / Db</option>
-                        <option value="2">D</option>
-                        <option value="3">D# / Eb</option>
-                        <option value="4" selected>E</option>
-                        <option value="5">F</option>
-                        <option value="6">F# / Gb</option>
-                        <option value="7">G</option>
-                        <option value="8">G# / Ab</option>
-                        <option value="9">A</option>
-                        <option value="10">A# / Bb</option>
-                        <option value="11">B</option>
-                    </select>
-                </div>
-
-                <div class="control-group">
-                    <label for="qualitySelect">Akkoord-kwaliteit</label>
-                    <select id="qualitySelect"></select>
+                    <span class="control-label">Akkoord-kwaliteit</span>
+                    <div id="qualityPillsContainer" class="quality-pills" role="group" aria-label="Akkoord-kwaliteit"></div>
                 </div>
 
                 <div class="control-group">
@@ -75,15 +57,20 @@
                         <option value="22">Hele hals (tot fret 22)</option>
                     </select>
                 </div>
+
+                <div class="control-group">
+                    <span class="control-label">Weergave in diagram</span>
+                    <label class="diagram-switch-wrapper" for="diagramLabelSwitch">
+                        <span id="switchOptIntervals" class="switch-option active">Functies (R, 3, 5)</span>
+                        <span class="switch-control">
+                            <input type="checkbox" id="diagramLabelSwitch" aria-label="Wissel tussen intervallen (R, 3, 5) en nootnamen">
+                            <span class="switch-slider"></span>
+                        </span>
+                        <span id="switchOptNotes" class="switch-option">Nootnamen (&#9839; / &#9837;)</span>
+                    </label>
+                </div>
             </div>
         </section>
-
-        <div id="statusMessage" class="status"></div>
-        <div id="chordNotesBar" class="chord-notes-bar" aria-live="polite"></div>
-        <div class="legend">
-            <div class="legend-item"><span class="dot-root"></span> Grondtoon (Root)</div>
-            <div class="legend-item"><span class="dot-note"></span> Akkoordtoon (Terts, Kwint, etc.)</div>
-        </div>
 
         <div id="resultsGrid" class="grid"></div>
     </div>
